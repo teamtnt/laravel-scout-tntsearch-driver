@@ -153,9 +153,9 @@ class TNTSearchEngine extends Engine
 
         $this->builder = $builder;
 
-        if (isset($builder->model->asYouType)) {
-            $this->tnt->asYouType = $builder->model->asYouType;
-        }
+        // A model can override the asYouType value from config/scout.php. All models
+        // share one TNTSearch instance, so the others get the configured value back.
+        $this->tnt->asYouType($builder->model->asYouType ?? $this->tnt->config['asYouType'] ?? false);
 
         if ($builder->callback) {
             return call_user_func(

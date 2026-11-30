@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Eloquent\Collection;
+use Laravel\Scout\Builder;
 use Mockery as m;
 use PHPUnit\Framework\TestCase;
 use TeamTNT\Scout\Engines\TNTSearchEngine;
@@ -173,6 +174,26 @@ class TNTSearchEngineTest extends TestCase
         $this->assertSame(['active' => 1], $builder->wheres);
     }
 
+    // The model's $asYouType used to be set as a dynamic property on TNTSearch,
+    // which the search never read.
+    public function testModelOverridesAsYouType()
+    {
+        $tnt = new TNTSearchEngineTestTNTSearch;
+        $tnt->loadConfig(['storage' => sys_get_temp_dir(), 'asYouType' => false]);
+        $engine = new TNTSearchEngine($tnt);
+
+        $callback = function ($tnt) {
+            return $tnt->getAsYouType();
+        };
+
+        $this->assertTrue($engine->search(new Builder(new TNTSearchEngineTestAsYouTypeModel, 'query', $callback)));
+        // A model without the property gets the configured value, not the last model's
+        $this->assertFalse($engine->search(new Builder(new TNTSearchEngineTestModel, 'query', $callback)));
+
+        $tnt->config['asYouType'] = true;
+        $this->assertTrue($engine->search(new Builder(new TNTSearchEngineTestModel, 'query', $callback)));
+    }
+
     private function setProtected($object, $property, $value)
     {
         $reflection = new ReflectionProperty(get_class($object), $property);
@@ -228,5 +249,18 @@ class TNTSearchEngineTestModel
         $connection->shouldReceive('getPdo')->andReturn(Mockery::mock('PDO'));
 
         return $connection;
+    }
+}
+
+class TNTSearchEngineTestAsYouTypeModel extends TNTSearchEngineTestModel
+{
+    public $asYouType = true;
+}
+
+// The tests have no index file to select
+class TNTSearchEngineTestTNTSearch extends TNTSearch
+{
+    public function selectIndex($indexName)
+    {
     }
 }
