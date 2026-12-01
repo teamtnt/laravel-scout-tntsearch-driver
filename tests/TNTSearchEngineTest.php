@@ -186,6 +186,47 @@ class TNTSearchEngineTest extends TestCase
         $reflection->setAccessible(true);
         return $reflection->invokeArgs($object, $args);
     }
+
+    public function testUpdateJoinsArrayValuesIntoStrings()
+    {
+        $storage = sys_get_temp_dir();
+        touch($storage.'/products.index');
+
+        $tnt = m::mock(TNTSearch::class);
+        $tnt->config = ['engine' => 'TeamTNT\TNTSearch\Engines\SqliteEngine', 'storage' => $storage];
+
+        $index = m::mock('TeamTNT\TNTSearch\Indexer\TNTIndexer');
+        $index->shouldReceive('setPrimaryKey')->with('id');
+        $index->shouldReceive('update')->once()->with(7, [
+            'id' => 7,
+            'name' => 'Desk lamp',
+            'category_ids' => '3 9',
+            'categories' => 'Lighting Office',
+            'tags' => 'warm dimmable',
+        ]);
+
+        $tnt->shouldReceive('selectIndex')->with('products.index');
+        $tnt->shouldReceive('getIndex')->andReturn($index);
+
+        $model = m::mock('Illuminate\Database\Eloquent\Model');
+        $model->shouldReceive('searchableAs')->andReturn('products');
+        $model->shouldReceive('getKeyName')->andReturn('id');
+        $model->shouldReceive('getKey')->andReturn(7);
+        $model->shouldReceive('toSearchableArray')->andReturn([
+            'id' => 7,
+            'name' => 'Desk lamp',
+            'category_ids' => [3, 9],
+            'categories' => [['name' => 'Lighting'], ['name' => 'Office']],
+            'tags' => ['warm', null, 'dimmable'],
+        ]);
+
+        $engine = new TNTSearchEngine($tnt);
+        $engine->update(Collection::make([$model]));
+
+        unlink($storage.'/products.index');
+
+        $this->addToAssertionCount(1);
+    }
 }
 
 class TNTSearchEngineTestModel

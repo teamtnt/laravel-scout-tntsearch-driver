@@ -195,6 +195,8 @@ class Post extends Model
 }
 ```
 
+TNTSearch indexes text, so array values in `toSearchableArray()`, such as array casts or loaded relations, are joined into space-separated strings before indexing.
+
 Then, sync the data with the search service like:
 
 `php artisan scout:import App\\Post`

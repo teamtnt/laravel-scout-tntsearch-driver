@@ -4,6 +4,7 @@ namespace TeamTNT\Scout\Engines;
 
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
@@ -63,7 +64,7 @@ class TNTSearchEngine extends Engine
                 return;
             }
 
-            $array = $model->toSearchableArray();
+            $array = $this->toIndexableArray($model->toSearchableArray());
 
             if (empty($array)) {
                 return;
@@ -75,6 +76,27 @@ class TNTSearchEngine extends Engine
                 $index->insert($array);
             }
         });
+    }
+
+    /**
+     * Join array values into strings, since TNTSearch can only index scalar values.
+     *
+     * toSearchableArray() may return arrays, for example from array casts or loaded relations.
+     *
+     * @param array $array
+     * @return array
+     */
+    protected function toIndexableArray(array $array)
+    {
+        foreach ($array as $key => $value) {
+            if (is_array($value)) {
+                $array[$key] = implode(' ', array_filter(Arr::flatten($value), function ($item) {
+                    return is_scalar($item);
+                }));
+            }
+        }
+
+        return $array;
     }
 
     /**
